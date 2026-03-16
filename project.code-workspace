@@ -1,0 +1,14 @@
+{
+  "folders": [
+    {
+      "path": "."
+    }
+  ],
+  "settings": {
+    "editor.formatOnSave": true,
+    "files.autoSave": "afterDelay",
+    "files.autoSaveDelay": 500,
+    "markdown.preview.autoShowPreviewToSide": false,
+    "workbench.colorTheme": "Default Dark Modern"
+  }
+}

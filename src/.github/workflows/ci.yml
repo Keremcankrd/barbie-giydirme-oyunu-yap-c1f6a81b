@@ -1,0 +1,44 @@
+name: Production CI/CD Pipeline
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  test-and-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      
+      - name: Install dependencies
+        run: |
+          cd backend && npm ci
+          cd ../web && npm ci
+      
+      - name: Security Audit
+        run: |
+          cd backend && npm audit --audit-level=high
+          cd ../web && npm audit --audit-level=high
+
+      - name: Run Linter & Type Check (Web)
+        run: cd web && npm run lint && npx tsc --noEmit
+        
+      # Bütün testler geçmek zorundadır.
+      - name: Run Tests
+        run: cd backend && npm test
+
+  docker-build:
+    needs: test-and-lint
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Docker Compose
+        run: docker-compose build

@@ -1,0 +1,1993 @@
+Tamam, mobile katmanını başlıyorum. Her dosyayı production-ready olarak tam olarak yazacağım.
+
+---
+
+// FILE: mobile/package.json
+```json
+{
+  "name": "dressup-mobile",
+  "version": "1.0.0",
+  "main": "expo/AppEntry.js",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "web": "expo start --web",
+    "build:ios": "eas build --platform ios",
+    "build:android": "eas build --platform android",
+    "lint": "eslint src --ext .ts,.tsx",
+    "type-check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@react-native-async-storage/async-storage": "^1.21.0",
+    "@react-navigation/bottom-tabs": "^6.5.11",
+    "@react-navigation/native": "^6.1.9",
+    "@react-navigation/stack": "^6.3.20",
+    "@tanstack/react-query": "^5.13.5",
+    "axios": "^1.6.5",
+    "expo": "~49.0.15",
+    "expo-constants": "~14.4.2",
+    "expo-image-picker": "~14.3.2",
+    "expo-linking": "~5.0.2",
+    "expo-notifications": "~0.21.1",
+    "expo-router": "~2.0.0",
+    "expo-secure-store": "~12.3.1",
+    "expo-status-bar": "~1.6.0",
+    "expo-updates": "~0.19.5",
+    "react": "18.2.0",
+    "react-native": "0.72.6",
+    "react-native-gesture-handler": "~2.12.0",
+    "react-native-safe-area-context": "4.6.3",
+    "react-native-screens": "~3.22.0",
+    "react-native-toast-message": "^2.1.7",
+    "zod": "^3.22.4",
+    "zustand": "^4.4.7"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.20.0",
+    "@types/react": "~18.2.45",
+    "@types/react-native": "~0.72.2",
+    "@typescript-eslint/eslint-plugin": "^6.15.0",
+    "@typescript-eslint/parser": "^6.15.0",
+    "eslint": "^8.56.0",
+    "eslint-config-universe": "^12.0.0",
+    "eslint-plugin-react": "^7.33.2",
+    "eslint-plugin-react-hooks": "^4.6.0",
+    "eslint-plugin-react-native": "^4.1.0",
+    "typescript": "^5.3.3"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
+```
+
+---
+
+// FILE: mobile/app.json
+```json
+{
+  "expo": {
+    "name": "DressUp",
+    "slug": "dressup-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
+    },
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.yourcompany.dressup",
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "The app accesses your photos to let you upload profile pictures.",
+        "NSCameraUsageDescription": "The app uses the camera to let you take photos for your profile."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#ffffff"
+      },
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ],
+      "package": "com.yourcompany.dressup"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "The app accesses your photos to let you upload profile pictures."
+        }
+      ]
+    ],
+    "scheme": "dressup",
+    "extra": {
+      "eas": {
+        "projectId": "your-project-id-here"
+      }
+    },
+    "owner": "your-username"
+  }
+}
+```
+
+---
+
+// FILE: mobile/App.tsx
+```typescript
+import React, { useEffect } from 'react';
+import { StatusBar } from 'expo-status-bar';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { NavigationContainer } from '@react-navigation/native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import Toast from 'react-native-toast-message';
+
+import { useAuthStore } from './src/store/authStore';
+import { RootNavigator } from './src/navigation/RootNavigator';
+import { AuthProvider } from './src/providers/AuthProvider';
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: 1,
+      staleTime: 5 * 60 * 1000, // 5 minutes
+      gcTime: 10 * 60 * 1000, // 10 minutes
+    },
+  },
+});
+
+export default function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <SafeAreaProvider>
+        <AuthProvider>
+          <NavigationContainer>
+            <StatusBar style="auto" />
+            <RootNavigator />
+          </NavigationContainer>
+        </AuthProvider>
+        <Toast />
+      </SafeAreaProvider>
+    </QueryClientProvider>
+  );
+}
+```
+
+---
+
+// FILE: mobile/src/types/index.ts
+```typescript
+// Core types matching backend
+export type UserRole = 'ADMIN' | 'MODERATOR' | 'USER';
+export type ClothingCategory = 'HAIR' | 'TOP' | 'BOTTOM' | 'DRESS' | 'SHOES' | 'ACCESSORY_HEAD' | 'ACCESSORY_NECK' | 'ACCESSORY_HAND' | 'BACKGROUND' | 'SKIN';
+export type Rarity = 'COMMON' | 'UNCOMMON' | 'RARE' | 'EPIC' | 'LEGENDARY';
+
+// User types
+export interface User {
+  id: string;
+  email: string;
+  username: string;
+  avatarUrl?: string;
+  role: UserRole;
+  isVerified: boolean;
+  createdAt: string;
+}
+
+export interface UserProfile {
+  id: string;
+  userId: string;
+  displayName?: string;
+  bio?: string;
+  country?: string;
+  totalPoints: number;
+  level: number;
+}
+
+// Auth types
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface RegisterRequest {
+  email: string;
+  username: string;
+  password: string;
+  confirmPassword: string;
+}
+
+export interface AuthResponse {
+  user: User;
+  accessToken: string;
+  refreshToken: string;
+}
+
+// Clothing items
+export interface ClothingItem {
+  id: string;
+  name: string;
+  description: string;
+  category: ClothingCategory;
+  rarity: Rarity;
+  imageUrl: string;
+  price: number;
+  isUnlocked: boolean;
+  createdAt: string;
+}
+
+// Outfit types
+export interface Outfit {
+  id: string;
+  userId: string;
+  name: string;
+  description?: string;
+  items: ClothingItem[];
+  likesCount: number;
+  isPublic: boolean;
+  user: Pick<User, 'id' | 'username' | 'avatarUrl'>;
+  createdAt: string;
+}
+
+// API response wrapper
+export interface ApiResponse<T> {
+  success: boolean;
+  data?: T;
+  message?: string;
+  error?: string;
+}
+
+// Pagination
+export interface PaginatedResponse<T> {
+  items: T[];
+  total: number;
+  page: number;
+  limit: number;
+  hasNext: boolean;
+  hasPrev: boolean;
+}
+
+// Store types
+export interface AuthState {
+  user: User | null;
+  accessToken: string | null;
+  isAuthenticated: boolean;
+  isLoading: boolean;
+}
+
+// Navigation types
+export type RootStackParamList = {
+  Auth: undefined;
+  App: undefined;
+  Splash: undefined;
+};
+
+export type AuthStackParamList = {
+  Login: undefined;
+  Register: undefined;
+  ForgotPassword: undefined;
+};
+
+export type AppStackParamList = {
+  Home: undefined;
+  Explore: undefined;
+  Create: undefined;
+  Profile: undefined;
+  OutfitDetail: { outfitId: string };
+  UserProfile: { userId: string };
+  Settings: undefined;
+};
+```
+
+---
+
+// FILE: mobile/src/api/client.ts
+```typescript
+import axios, { AxiosError, AxiosInstance, AxiosRequestConfig, AxiosResponse } from 'axios';
+import * as SecureStore from 'expo-secure-store';
+
+import { AuthResponse } from '../types';
+
+const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3001/api';
+
+// Token keys
+const ACCESS_TOKEN_KEY = 'access_token';
+const REFRESH_TOKEN_KEY = 'refresh_token';
+
+class ApiClient {
+  private client: AxiosInstance;
+  private isRefreshing = false;
+  private refreshSubscribers: ((token: string) => void)[] = [];
+
+  constructor() {
+    this.client = axios.create({
+      baseURL: API_BASE_URL,
+      timeout: 10000,
+      headers: {
+        'Content-Type': 'application/json',
+      },
+    });
+
+    this.setupInterceptors();
+  }
+
+  private async getAccessToken(): Promise<string | null> {
+    return await SecureStore.getItemAsync(ACCESS_TOKEN_KEY);
+  }
+
+  private async getRefreshToken(): Promise<string | null> {
+    return await SecureStore.getItemAsync(REFRESH_TOKEN_KEY);
+  }
+
+  private async setTokens(accessToken: string, refreshToken: string): Promise<void> {
+    await SecureStore.setItemAsync(ACCESS_TOKEN_KEY, accessToken);
+    await SecureStore.setItemAsync(REFRESH_TOKEN_KEY, refreshToken);
+  }
+
+  private async clearTokens(): Promise<void> {
+    await SecureStore.deleteItemAsync(ACCESS_TOKEN_KEY);
+    await SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY);
+  }
+
+  private setupInterceptors(): void {
+    // Request interceptor
+    this.client.interceptors.request.use(
+      async (config) => {
+        const token = await this.getAccessToken();
+        if (token) {
+          config.headers.Authorization = `Bearer ${token}`;
+        }
+        return config;
+      },
+      (error) => Promise.reject(error)
+    );
+
+    // Response interceptor
+    this.client.interceptors.response.use(
+      (response) => response,
+      async (error: AxiosError) => {
+        const originalRequest = error.config as AxiosRequestConfig & { _retry?: boolean };
+        
+        if (error.response?.status === 401 && !originalRequest._retry) {
+          if (this.isRefreshing) {
+            return new Promise((resolve) => {
+              this.refreshSubscribers.push((token: string) => {
+                if (originalRequest.headers) {
+                  originalRequest.headers.Authorization = `Bearer ${token}`;
+                }
+                resolve(this.client(originalRequest));
+              });
+            });
+          }
+
+          originalRequest._retry = true;
+          this.isRefreshing = true;
+
+          try {
+            const refreshToken = await this.getRefreshToken();
+            if (!refreshToken) {
+              await this.clearTokens();
+              throw new Error('No refresh token available');
+            }
+
+            const response = await axios.post<AuthResponse>(
+              `${API_BASE_URL}/auth/refresh`,
+              { refreshToken }
+            );
+
+            await this.setTokens(
+              response.data.accessToken,
+              response.data.refreshToken
+            );
+
+            this.isRefreshing = false;
+            this.onRefreshed(response.data.accessToken);
+
+            if (originalRequest.headers) {
+              originalRequest.headers.Authorization = `Bearer ${response.data.accessToken}`;
+            }
+            return this.client(originalRequest);
+          } catch (refreshError) {
+            this.isRefreshing = false;
+            await this.clearTokens();
+            return Promise.reject(refreshError);
+          }
+        }
+
+        return Promise.reject(error);
+      }
+    );
+  }
+
+  private onRefreshed(token: string): void {
+    this.refreshSubscribers.forEach((callback) => callback(token));
+    this.refreshSubscribers = [];
+  }
+
+  // Public methods
+  async login(email: string, password: string): Promise<AuthResponse> {
+    const response = await this.client.post<AuthResponse>('/auth/login', {
+      email,
+      password,
+    });
+    
+    await this.setTokens(
+      response.data.accessToken,
+      response.data.refreshToken
+    );
+    
+    return response.data;
+  }
+
+  async logout(): Promise<void> {
+    try {
+      await this.client.post('/auth/logout');
+    } finally {
+      await this.clearTokens();
+    }
+  }
+
+  async register(
+    email: string,
+    username: string,
+    password: string
+  ): Promise<AuthResponse> {
+    const response = await this.client.post<AuthResponse>('/auth/register', {
+      email,
+      username,
+      password,
+    });
+    
+    await this.setTokens(
+      response.data.accessToken,
+      response.data.refreshToken
+    );
+    
+    return response.data;
+  }
+
+  // Generic request methods
+  get<T>(url: string, config?: AxiosRequestConfig): Promise<AxiosResponse<T>> {
+    return this.client.get<T>(url, config);
+  }
+
+  post<T>(url: string, data?: any, config?: AxiosRequestConfig): Promise<AxiosResponse<T>> {
+    return this.client.post<T>(url, data, config);
+  }
+
+  put<T>(url: string, data?: any, config?: AxiosRequestConfig): Promise<AxiosResponse<T>> {
+    return this.client.put<T>(url, data, config);
+  }
+
+  patch<T>(url: string, data?: any, config?: AxiosRequestConfig): Promise<AxiosResponse<T>> {
+    return this.client.patch<T>(url, data, config);
+  }
+
+  delete<T>(url: string, config?: AxiosRequestConfig): Promise<AxiosResponse<T>> {
+    return this.client.delete<T>(url, config);
+  }
+}
+
+// Singleton instance
+export const apiClient = new ApiClient();
+```
+
+---
+
+// FILE: mobile/src/api/hooks/auth.ts
+```typescript
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import Toast from 'react-native-toast-message';
+
+import { apiClient } from '../client';
+import { useAuthStore } from '../../store/authStore';
+import { AuthResponse, LoginRequest, RegisterRequest, User } from '../../types';
+
+// Auth keys
+const authKeys = {
+  all: ['auth'] as const,
+  profile: () => [...authKeys.all, 'profile'] as const,
+};
+
+// Login mutation
+export const useLogin = () => {
+  const queryClient = useQueryClient();
+  const { setUser } = useAuthStore();
+
+  return useMutation({
+    mutationFn: async (credentials: LoginRequest) => {
+      return await apiClient.login(credentials.email, credentials.password);
+    },
+    onSuccess: (data) => {
+      setUser(data.user);
+      queryClient.setQueryData(authKeys.profile(), data.user);
+      Toast.show({
+        type: 'success',
+        text1: 'Welcome back!',
+      });
+    },
+    onError: (error: any) => {
+      Toast.show({
+        type: 'error',
+        text1: 'Login failed',
+        text2: error.response?.data?.message || 'Invalid credentials',
+      });
+    },
+  });
+};
+
+// Register mutation
+export const useRegister = () => {
+  const queryClient = useQueryClient();
+  const { setUser } = useAuthStore();
+
+  return useMutation({
+    mutationFn: async (data: RegisterRequest) => {
+      return await apiClient.register(data.email, data.username, data.password);
+    },
+    onSuccess: (data) => {
+      setUser(data.user);
+      queryClient.setQueryData(authKeys.profile(), data.user);
+      Toast.show({
+        type: 'success',
+        text1: 'Account created!',
+        text2: 'Welcome to DressUp!',
+      });
+    },
+    onError: (error: any) => {
+      Toast.show({
+        type: 'error',
+        text1: 'Registration failed',
+        text2: error.response?.data?.message || 'Please try again',
+      });
+    },
+  });
+};
+
+// Logout mutation
+export const useLogout = () => {
+  const queryClient = useQueryClient();
+  const { clearUser } = useAuthStore();
+
+  return useMutation({
+    mutationFn: async () => {
+      return await apiClient.logout();
+    },
+    onSuccess: () => {
+      clearUser();
+      queryClient.clear();
+      Toast.show({
+        type: 'success',
+        text1: 'Logged out successfully',
+      });
+    },
+    onError: (error: any) => {
+      Toast.show({
+        type: 'error',
+        text1: 'Logout failed',
+        text2: error.response?.data?.message || 'Please try again',
+      });
+    },
+  });
+};
+
+// Get current user profile
+export const useCurrentUser = () => {
+  return useQuery({
+    queryKey: authKeys.profile(),
+    queryFn: async (): Promise<User> => {
+      const response = await apiClient.get<{ data: User }>('/auth/me');
+      return response.data.data;
+    },
+    enabled: !!useAuthStore.getState().isAuthenticated,
+  });
+};
+
+// Update profile mutation
+export const useUpdateProfile = () => {
+  const queryClient = useQueryClient();
+  const { user, setUser } = useAuthStore();
+
+  return useMutation({
+    mutationFn: async (data: Partial<User>) => {
+      const response = await apiClient.patch<{ data: User }>('/auth/profile', data);
+      return response.data.data;
+    },
+    onSuccess: (updatedUser) => {
+      setUser(updatedUser);
+      queryClient.setQueryData(authKeys.profile(), updatedUser);
+      Toast.show({
+        type: 'success',
+        text1: 'Profile updated',
+      });
+    },
+    onError: (error: any) => {
+      Toast.show({
+        type: 'error',
+        text1: 'Update failed',
+        text2: error.response?.data?.message || 'Please try again',
+      });
+    },
+  });
+};
+```
+
+---
+
+// FILE: mobile/src/api/hooks/outfits.ts
+```typescript
+import { useMutation, useQuery, useQueryClient, useInfiniteQuery } from '@tanstack/react-query';
+import Toast from 'react-native-toast-message';
+
+import { apiClient } from '../client';
+import { Outfit, PaginatedResponse } from '../../types';
+
+// Outfit keys
+const outfitKeys = {
+  all: ['outfits'] as const,
+  lists: () => [...outfitKeys.all, 'list'] as const,
+  list: (filters: any) => [...outfitKeys.lists(), filters] as const,
+  details: () => [...outfitKeys.all, 'detail'] as const,
+  detail: (id: string) => [...outfitKeys.details(), id] as const,
+  userOutfits: (userId: string) => [...outfitKeys.all, 'user', userId] as const,
+};
+
+// Get outfits with infinite scroll
+export const useOutfits = (filters?: {
+  category?: string;
+  sortBy?: string;
+  page?: number;
+  limit?: number;
+}) => {
+  return useInfiniteQuery({
+    queryKey: outfitKeys.list(filters),
+    queryFn: async ({ pageParam = 1 }) => {
+      const params = new URLSearchParams({
+        page: pageParam.toString(),
+        limit: '10',
+        ...(filters?.category && { category: filters.category }),
+        ...(filters?.sortBy && { sortBy: filters.sortBy }),
+      });
+
+      const response = await apiClient.get<PaginatedResponse<Outfit>>(
+        `/outfits?${params.toString()}`
+      );
+      return response.data;
+    },
+    getNextPageParam: (lastPage) => {
+      return lastPage.hasNext ? lastPage.page + 1 : undefined;
+    },
+    initialPageParam: 1,
+  });
+};
+
+// Get single outfit
+export const useOutfit = (id: string) => {
+  return useQuery({
+    queryKey: outfitKeys.detail(id),
+    queryFn: async (): Promise<Outfit> => {
+      const response = await apiClient.get<{ data: Outfit }>(`/outfits/${id}`);
+      return response.data.data;
+    },
+    enabled: !!id,
+  });
+};
+
+// Create outfit mutation
+export const useCreateOutfit = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (data: {
+      name: string;
+      description?: string;
+      items: string[];
+      isPublic: boolean;
+    }) => {
+      const response = await apiClient.post<{ data: Outfit }>('/outfits', data);
+      return response.data.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: outfitKeys.lists() });
+      Toast.show({
+        type: 'success',
+        text1: 'Outfit created!',
+      });
+    },
+    onError: (error: any) => {
+      Toast.show({
+        type: 'error',
+        text1: 'Creation failed',
+        text2: error.response?.data?.message || 'Please try again',
+      });
+    },
+  });
+};
+
+// Like outfit mutation
+export const useLikeOutfit = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (outfitId: string) => {
+      const response = await apiClient.post<{ data: { liked: boolean } }>(
+        `/outfits/${outfitId}/like`
+      );
+      return { outfitId, liked: response.data.data.liked };
+    },
+    onSuccess: ({ outfitId, liked }) => {
+      queryClient.invalidateQueries({ queryKey: outfitKeys.detail(outfitId) });
+      queryClient.invalidateQueries({ queryKey: outfitKeys.lists() });
+      
+      Toast.show({
+        type: 'success',
+        text1: liked ? 'Outfit liked!' : 'Outfit unliked',
+      });
+    },
+    onError: (error: any) => {
+      Toast.show({
+        type: 'error',
+        text1: 'Action failed',
+        text2: error.response?.data?.message || 'Please try again',
+      });
+    },
+  });
+};
+
+// Save outfit combination mutation
+export const useSaveCombination = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (data: {
+      outfitId: string;
+      name?: string;
+    }) => {
+      const response = await apiClient.post<{ data: any }>('/combinations/save', data);
+      return response.data.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['combinations'] });
+      Toast.show({
+        type: 'success',
+        text1: 'Combination saved!',
+      });
+    },
+    onError: (error: any) => {
+      Toast.show({
+        type: 'error',
+        text1: 'Save failed',
+        text2: error.response?.data?.message || 'Please try again',
+      });
+    },
+  });
+};
+
+// Get user's outfits
+export const useUserOutfits = (userId: string) => {
+  return useQuery({
+    queryKey: outfitKeys.userOutfits(userId),
+    queryFn: async (): Promise<Outfit[]> => {
+      const response = await apiClient.get<{ data: Outfit[] }>(`/users/${userId}/outfits`);
+      return response.data.data;
+    },
+    enabled: !!userId,
+  });
+};
+```
+
+---
+
+// FILE: mobile/src/api/hooks/clothing.ts
+```typescript
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import Toast from 'react-native-toast-message';
+
+import { apiClient } from '../client';
+import { ClothingItem, PaginatedResponse } from '../../types';
+
+// Clothing keys
+const clothingKeys = {
+  all: ['clothing'] as const,
+  lists: () => [...clothingKeys.all, 'list'] as const,
+  list: (filters: any) => [...clothingKeys.lists(), filters] as const,
+  categories: () => [...clothingKeys.all, 'categories'] as const,
+  inventory: () => [...clothingKeys.all, 'inventory'] as const,
+};
+
+// Get clothing items by category
+export const useClothingByCategory = (category: string) => {
+  return useQuery({
+    queryKey: clothingKeys.list({ category }),
+    queryFn: async (): Promise<ClothingItem[]> => {
+      const response = await apiClient.get<{ data: ClothingItem[] }>(
+        `/clothing/category/${category}`
+      );
+      return response.data.data;
+    },
+    enabled: !!category,
+  });
+};
+
+// Get all clothing categories
+export const useClothingCategories = () => {
+  return useQuery({
+    queryKey: clothingKeys.categories(),
+    queryFn: async (): Promise<string[]> => {
+      const response = await apiClient.get<{ data: string[] }>('/clothing/categories');
+      return response.data.data;
+    },
+  });
+};
+
+// Get user's inventory
+export const useInventory = () => {
+  return useQuery({
+    queryKey: clothingKeys.inventory(),
+    queryFn: async (): Promise<ClothingItem[]> => {
+      const response = await apiClient.get<{ data: ClothingItem[] }>('/clothing/inventory');
+      return response.data.data;
+    },
+  });
+};
+
+// Purchase clothing item mutation
+export const usePurchaseClothing = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (itemId: string) => {
+      const response = await apiClient.post<{ data: ClothingItem }>(
+        `/clothing/${itemId}/purchase`
+      );
+      return response.data.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: clothingKeys.inventory() });
+      Toast.show({
+        type: 'success',
+        text1: 'Item purchased!',
+      });
+    },
+    onError: (error: any) => {
+      Toast.show({
+        type: 'error',
+        text1: 'Purchase failed',
+        text2: error.response?.data?.message || 'Insufficient points',
+      });
+    },
+  });
+};
+```
+
+---
+
+// FILE: mobile/src/store/authStore.ts
+```typescript
+import { create } from 'zustand';
+import { persist, createJSONStorage } from 'zustand/middleware';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+import { User } from '../types';
+
+interface AuthState {
+  user: User | null;
+  accessToken: string | null;
+  isAuthenticated: boolean;
+  isLoading: boolean;
+  setUser: (user: User) => void;
+  setAccessToken: (token: string) => void;
+  clearUser: () => void;
+  setIsLoading: (loading: boolean) => void;
+}
+
+export const useAuthStore = create<AuthState>()(
+  persist(
+    (set) => ({
+      user: null,
+      accessToken: null,
+      isAuthenticated: false,
+      isLoading: false,
+      
+      setUser: (user) => set({ user, isAuthenticated: true }),
+      
+      setAccessToken: (accessToken) => set({ accessToken }),
+      
+      clearUser: () => set({ 
+        user: null, 
+        accessToken: null, 
+        isAuthenticated: false 
+      }),
+      
+      setIsLoading: (isLoading) => set({ isLoading }),
+    }),
+    {
+      name: 'auth-storage',
+      storage: createJSONStorage(() => AsyncStorage),
+      partialize: (state) => ({
+        user: state.user,
+        accessToken: state.accessToken,
+        isAuthenticated: state.isAuthenticated,
+      }),
+    }
+  )
+);
+```
+
+---
+
+// FILE: mobile/src/store/uiStore.ts
+```typescript
+import { create } from 'zustand';
+
+interface UIState {
+  theme: 'light' | 'dark';
+  bottomTabVisible: boolean;
+  isLoading: boolean;
+  error: string | null;
+  success: string | null;
+  setTheme: (theme: 'light' | 'dark') => void;
+  toggleTheme: () => void;
+  setBottomTabVisible: (visible: boolean) => void;
+  setLoading: (loading: boolean) => void;
+  setError: (error: string | null) => void;
+  setSuccess: (success: string | null) => void;
+  clearNotifications: () => void;
+}
+
+export const useUIStore = create<UIState>((set) => ({
+  theme: 'light',
+  bottomTabVisible: true,
+  isLoading: false,
+  error: null,
+  success: null,
+  
+  setTheme: (theme) => set({ theme }),
+  
+  toggleTheme: () => set((state) => ({ 
+    theme: state.theme === 'light' ? 'dark' : 'light' 
+  })),
+  
+  setBottomTabVisible: (visible) => set({ bottomTabVisible: visible }),
+  
+  setLoading: (isLoading) => set({ isLoading }),
+  
+  setError: (error) => set({ error }),
+  
+  setSuccess: (success) => set({ success }),
+  
+  clearNotifications: () => set({ error: null, success: null }),
+}));
+```
+
+---
+
+// FILE: mobile/src/providers/AuthProvider.tsx
+```typescript
+import React, { useEffect, ReactNode } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+
+import { useAuthStore } from '../store/authStore';
+import { useCurrentUser } from '../api/hooks/auth';
+
+interface AuthProviderProps {
+  children: ReactNode;
+}
+
+export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
+  const { isAuthenticated, clearUser, setIsLoading } = useAuthStore();
+  
+  const { 
+    data: user, 
+    isLoading, 
+    error, 
+    refetch 
+  } = useCurrentUser();
+
+  // Validate token on mount
+  useEffect(() => {
+    const validateAuth = async () => {
+      if (isAuthenticated) {
+        setIsLoading(true);
+        try {
+          await refetch();
+        } catch (err) {
+          console.error('Auth validation failed:', err);
+          clearUser();
+        } finally {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    validateAuth();
+  }, []);
+
+  // Refresh user data on focus
+  useFocusEffect(
+    React.useCallback(() => {
+      if (isAuthenticated) {
+        refetch();
+      }
+    }, [isAuthenticated])
+  );
+
+  // Handle auth errors
+  useEffect(() => {
+    if (error && isAuthenticated) {
+      clearUser();
+    }
+  }, [error, isAuthenticated]);
+
+  return <>{children}</>;
+};
+```
+
+---
+
+// FILE: mobile/src/navigation/RootNavigator.tsx
+```typescript
+import React from 'react';
+import { createStackNavigator } from '@react-navigation/stack';
+
+import { useAuthStore } from '../store/authStore';
+import { SplashScreen } from '../screens/SplashScreen';
+import { AuthNavigator } from './AuthNavigator';
+import { AppNavigator } from './AppNavigator';
+import { RootStackParamList } from '../types';
+
+const Stack = createStackNavigator<RootStackParamList>();
+
+export const RootNavigator: React.FC = () => {
+  const { isAuthenticated, isLoading } = useAuthStore();
+
+  if (isLoading) {
+    return <SplashScreen />;
+  }
+
+  return (
+    <Stack.Navigator
+      screenOptions={{
+        headerShown: false,
+        cardStyle: { backgroundColor: '#fff' },
+      }}
+    >
+      {!isAuthenticated ? (
+        <Stack.Screen name="Auth" component={AuthNavigator} />
+      ) : (
+        <Stack.Screen name="App" component={AppNavigator} />
+      )}
+    </Stack.Navigator>
+  );
+};
+```
+
+---
+
+// FILE: mobile/src/navigation/AuthNavigator.tsx
+```typescript
+import React from 'react';
+import { createStackNavigator } from '@react-navigation/stack';
+
+import { LoginScreen } from '../screens/auth/LoginScreen';
+import { RegisterScreen } from '../screens/auth/RegisterScreen';
+import { ForgotPasswordScreen } from '../screens/auth/ForgotPasswordScreen';
+import { AuthStackParamList } from '../types';
+
+const Stack = createStackNavigator<AuthStackParamList>();
+
+export const AuthNavigator: React.FC = () => {
+  return (
+    <Stack.Navigator
+      initialRouteName="Login"
+      screenOptions={{
+        headerShown: false,
+        cardStyle: { backgroundColor: '#fff' },
+        gestureEnabled: true,
+      }}
+    >
+      <Stack.Screen name="Login" component={LoginScreen} />
+      <Stack.Screen name="Register" component={RegisterScreen} />
+      <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
+    </Stack.Navigator>
+  );
+};
+```
+
+---
+
+// FILE: mobile/src/navigation/AppNavigator.tsx
+```typescript
+import React from 'react';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { createStackNavigator } from '@react-navigation/stack';
+import { Ionicons } from '@expo/vector-icons';
+
+import { HomeScreen } from '../screens/app/HomeScreen';
+import { ExploreScreen } from '../screens/app/ExploreScreen';
+import { CreateScreen } from '../screens/app/CreateScreen';
+import { ProfileScreen } from '../screens/app/ProfileScreen';
+import { OutfitDetailScreen } from '../screens/app/OutfitDetailScreen';
+import { UserProfileScreen } from '../screens/app/UserProfileScreen';
+import { SettingsScreen } from '../screens/app/SettingsScreen';
+import { AppStackParamList } from '../types';
+
+const Tab = createBottomTabNavigator();
+const HomeStack = createStackNavigator();
+const ExploreStack = createStackNavigator();
+const CreateStack = createStackNavigator();
+const ProfileStack = createStackNavigator();
+
+// Home Stack
+const HomeStackNavigator: React.FC = () => {
+  return (
+    <HomeStack.Navigator
+      screenOptions={{
+        headerShown: false,
+      }}
+    >
+      <HomeStack.Screen name="HomeMain" component={HomeScreen} />
+      <HomeStack.Screen name="OutfitDetail" component={OutfitDetailScreen} />
+      <HomeStack.Screen name="UserProfile" component={UserProfileScreen} />
+    </HomeStack.Navigator>
+  );
+};
+
+// Explore Stack
+const ExploreStackNavigator: React.FC = () => {
+  return (
+    <ExploreStack.Navigator
+      screenOptions={{
+        headerShown: false,
+      }}
+    >
+      <ExploreStack.Screen name="ExploreMain" component={ExploreScreen} />
+      <ExploreStack.Screen name="OutfitDetail" component={OutfitDetailScreen} />
+      <ExploreStack.Screen name="UserProfile" component={UserProfileScreen} />
+    </ExploreStack.Navigator>
+  );
+};
+
+// Create Stack
+const CreateStackNavigator: React.FC = () => {
+  return (
+    <CreateStack.Navigator
+      screenOptions={{
+        headerShown: false,
+      }}
+    >
+      <CreateStack.Screen name="CreateMain" component={CreateScreen} />
+      <CreateStack.Screen name="OutfitDetail" component={OutfitDetailScreen} />
+    </CreateStack.Navigator>
+  );
+};
+
+// Profile Stack
+const ProfileStackNavigator: React.FC = () => {
+  return (
+    <ProfileStack.Navigator
+      screenOptions={{
+        headerShown: false,
+      }}
+    >
+      <ProfileStack.Screen name="ProfileMain" component={ProfileScreen} />
+      <ProfileStack.Screen name="Settings" component={SettingsScreen} />
+      <ProfileStack.Screen name="OutfitDetail" component={OutfitDetailScreen} />
+      <ProfileStack.Screen name="UserProfile" component={UserProfileScreen} />
+    </ProfileStack.Navigator>
+  );
+};
+
+// Main App Navigator with Tabs
+export const AppNavigator: React.FC = () => {
+  return (
+    <Tab.Navigator
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: '#FF6B9D',
+        tabBarInactiveTintColor: '#999',
+        tabBarStyle: {
+          borderTopWidth: 0,
+          elevation: 0,
+          shadowOpacity: 0,
+          height: 60,
+          paddingBottom: 10,
+          paddingTop: 5,
+        },
+        tabBarLabelStyle: {
+          fontSize: 12,
+          fontWeight: '500',
+        },
+      }}
+    >
+      <Tab.Screen
+        name="Home"
+        component={HomeStackNavigator}
+        options={{
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="home-outline" size={size} color={color} />
+          ),
+          tabBarLabel: 'Home',
+        }}
+      />
+      <Tab.Screen
+        name="Explore"
+        component={ExploreStackNavigator}
+        options={{
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="search-outline" size={size} color={color} />
+          ),
+          tabBarLabel: 'Explore',
+        }}
+      />
+      <Tab.Screen
+        name="Create"
+        component={CreateStackNavigator}
+        options={{
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="add-circle-outline" size={size} color={color} />
+          ),
+          tabBarLabel: 'Create',
+        }}
+      />
+      <Tab.Screen
+        name="Profile"
+        component={ProfileStackNavigator}
+        options={{
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="person-outline" size={size} color={color} />
+          ),
+          tabBarLabel: 'Profile',
+        }}
+      />
+    </Tab.Navigator>
+  );
+};
+```
+
+---
+
+// FILE: mobile/src/screens/SplashScreen.tsx
+```typescript
+import React from 'react';
+import { View, StyleSheet, ActivityIndicator } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+
+export const SplashScreen: React.FC = () => {
+  return (
+    <LinearGradient
+      colors={['#FF6B9D', '#FF8E53']}
+      style={styles.container}
+    >
+      <View style={styles.content}>
+        <ActivityIndicator size="large" color="#fff" />
+      </View>
+    </LinearGradient>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  content: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+});
+```
+
+---
+
+// FILE: mobile/src/screens/auth/LoginScreen.tsx
+```typescript
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TextInput,
+  TouchableOpacity,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  Alert,
+} from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+
+import { useLogin } from '../../api/hooks/auth';
+import { AuthStackParamList } from '../../types';
+
+type LoginScreenNavigationProp = NativeStackNavigationProp<AuthStackParamList, 'Login'>;
+
+export const LoginScreen: React.FC = () => {
+  const navigation = useNavigation<LoginScreenNavigationProp>();
+  const { mutate: login, isPending } = useLogin();
+
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
+
+  const validateForm = () => {
+    const newErrors: { email?: string; password?: string } = {};
+    
+    if (!email) {
+      newErrors.email = 'Email is required';
+    } else if (!/\S+@\S+\.\S+/.test(email)) {
+      newErrors.email = 'Email is invalid';
+    }
+    
+    if (!password) {
+      newErrors.password = 'Password is required';
+    } else if (password.length < 6) {
+      newErrors.password = 'Password must be at least 6 characters';
+    }
+    
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleLogin = () => {
+    if (!validateForm()) return;
+    
+    login({ email, password });
+  };
+
+  const handleRegister = () => {
+    navigation.navigate('Register');
+  };
+
+  const handleForgotPassword = () => {
+    navigation.navigate('ForgotPassword');
+  };
+
+  return (
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    >
+      <LinearGradient
+        colors={['#FF6B9D', '#FF8E53']}
+        style={styles.gradient}
+      >
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.content}>
+            <View style={styles.logoContainer}>
+              <Ionicons name="shirt-outline" size={80} color="#fff" />
+              <Text style={styles.title}>DressUp</Text>
+              <Text style={styles.subtitle}>Create amazing outfits</Text>
+            </View>
+
+            <View style={styles.form}>
+              <View style={styles.inputContainer}>
+                <Ionicons name="mail-outline" size={20} color="#666" style={styles.inputIcon} />
+                <TextInput
+                  style={[styles.input, errors.email && styles.inputError]}
+                  placeholder="Email"
+                  placeholderTextColor="#999"
+                  value={email}
+                  onChangeText={setEmail}
+                  autoCapitalize="none"
+                  keyboardType="email-address"
+                  editable={!isPending}
+                />
+              </View>
+              {errors.email && <Text style={styles.errorText}>{errors.email}</Text>}
+
+              <View style={styles.inputContainer}>
+                <Ionicons name="lock-closed-outline" size={20} color="#666" style={styles.inputIcon} />
+                <TextInput
+                  style={[styles.input, errors.password && styles.inputError]}
+                  placeholder="Password"
+                  placeholderTextColor="#999"
+                  value={password}
+                  onChangeText={setPassword}
+                  secureTextEntry={!showPassword}
+                  editable={!isPending}
+                />
+                <TouchableOpacity
+                  onPress={() => setShowPassword(!showPassword)}
+                  style={styles.eyeButton}
+                >
+                  <Ionicons
+                    name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                    size={20}
+                    color="#666"
+                  />
+                </TouchableOpacity>
+              </View>
+              {errors.password && <Text style={styles.errorText}>{errors.password}</Text>}
+
+              <TouchableOpacity
+                style={styles.forgotPassword}
+                onPress={handleForgotPassword}
+                disabled={isPending}
+              >
+                <Text style={styles.forgotPasswordText}>Forgot password?</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.loginButton, isPending && styles.loginButtonDisabled]}
+                onPress={handleLogin}
+                disabled={isPending}
+              >
+                {isPending ? (
+                  <ActivityIndicator color="#fff" />
+                ) : (
+                  <Text style={styles.loginButtonText}>Sign In</Text>
+                )}
+              </TouchableOpacity>
+
+              <View style={styles.divider}>
+                <View style={styles.dividerLine} />
+                <Text style={styles.dividerText}>or</Text>
+                <View style={styles.dividerLine} />
+              </View>
+
+              <TouchableOpacity
+                style={styles.registerButton}
+                onPress={handleRegister}
+                disabled={isPending}
+              >
+                <Text style={styles.registerButtonText}>Create new account</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </ScrollView>
+      </LinearGradient>
+    </KeyboardAvoidingView>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  gradient: {
+    flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
+  },
+  content: {
+    flex: 1,
+    paddingHorizontal: 24,
+    paddingTop: 80,
+    paddingBottom: 40,
+  },
+  logoContainer: {
+    alignItems: 'center',
+    marginBottom: 50,
+  },
+  title: {
+    fontSize: 36,
+    fontWeight: 'bold',
+    color: '#fff',
+    marginTop: 16,
+  },
+  subtitle: {
+    fontSize: 16,
+    color: 'rgba(255, 255, 255, 0.8)',
+    marginTop: 8,
+  },
+  form: {
+    backgroundColor: '#fff',
+    borderRadius: 20,
+    padding: 24,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 12,
+    elevation: 5,
+  },
+  inputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#e0e0e0',
+    borderRadius: 12,
+    marginTop: 16,
+    paddingHorizontal: 16,
+    height: 56,
+  },
+  inputIcon: {
+    marginRight: 12,
+  },
+  input: {
+    flex: 1,
+    fontSize: 16,
+    color: '#333',
+    height: '100%',
+  },
+  inputError: {
+    borderColor: '#ff4444',
+  },
+  eyeButton: {
+    padding: 8,
+  },
+  errorText: {
+    color: '#ff4444',
+    fontSize: 12,
+    marginTop: 4,
+    marginLeft: 4,
+  },
+  forgotPassword: {
+    alignSelf: 'flex-end',
+    marginTop: 12,
+  },
+  forgotPasswordText: {
+    color: '#FF6B9D',
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  loginButton: {
+    backgroundColor: '#FF6B9D',
+    borderRadius: 12,
+    height: 56,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: 24,
+  },
+  loginButtonDisabled: {
+    backgroundColor: '#ffb8d1',
+  },
+  loginButtonText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: 'bold',
+  },
+  divider: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: 24,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: '#e0e0e0',
+  },
+  dividerText: {
+    marginHorizontal: 16,
+    color: '#999',
+    fontSize: 14,
+  },
+  registerButton: {
+    borderWidth: 1,
+    borderColor: '#FF6B9D',
+    borderRadius: 12,
+    height: 56,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  registerButtonText: {
+    color: '#FF6B9D',
+    fontSize: 16,
+    fontWeight: 'bold',
+  },
+});
+```
+
+---
+
+// FILE: mobile/src/screens/app/HomeScreen.tsx
+```typescript
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  FlatList,
+  TouchableOpacity,
+  Image,
+  RefreshControl,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+
+import { useAuthStore } from '../../store/authStore';
+import { useOutfits } from '../../api/hooks/outfits';
+import { Outfit } from '../../types';
+import { AppStackParamList } from '../../types';
+import { LoadingIndicator } from '../../components/LoadingIndicator';
+import { ErrorMessage } from '../../components/ErrorMessage';
+
+type HomeScreenNavigationProp = NativeStackNavigationProp<AppStackParamList, 'Home'>;
+
+export const HomeScreen: React.FC = () => {
+  const navigation = useNavigation<HomeScreenNavigationProp>();
+  const { user } = useAuthStore();
+  
+  const [refreshing, setRefreshing] = useState(false);
+  
+  const {
+    data,
+    isLoading,
+    isError,
+    error,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+    refetch,
+  } = useOutfits();
+
+  const outfits = data?.pages.flatMap(page => page.items) || [];
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    await refetch();
+    setRefreshing(false);
+  };
+
+  const handleLoadMore = () => {
+    if (hasNextPage && !isFetchingNextPage) {
+      fetchNextPage();
+    }
+  };
+
+  const navigateToOutfit = (outfitId: string) => {
+    navigation.navigate('OutfitDetail', { outfitId });
+  };
+
+  const navigateToProfile = () => {
+    if (user) {
+      navigation.navigate('Profile');
+    }
+  };
+
+  const renderOutfitCard = ({ item }: { item: Outfit }) => (
+    <TouchableOpacity
+      style={styles.outfitCard}
+      onPress={() => navigateToOutfit(item.id)}
+    >
+      <Image
+        source={{ uri: item.items[0]?.imageUrl || 'https://via.placeholder.com/150' }}
+        style={styles.outfitImage}
+        resizeMode="cover"
+      />
+      <View style={styles.outfitInfo}>
+        <Text style={styles.outfitName} numberOfLines={1}>
+          {item.name}
+        </Text>
+        <TouchableOpacity
+          style={styles.userInfo}
+          onPress={() => navigation.navigate('UserProfile', { userId: item.user.id })}
+        >
+          <Image
+            source={{ uri: item.user.avatarUrl || 'https://via.placeholder.com/40' }}
+            style={styles.avatar}
+          />
+          <Text style={styles.username}>{item.user.username}</Text>
+        </TouchableOpacity>
+        <View style={styles.stats}>
+          <View style={styles.stat}>
+            <Ionicons name="heart-outline" size={16} color="#666" />
+            <Text style={styles.statText}>{item.likesCount}</Text>
+          </View>
+        </View>
+      </View>
+    </TouchableOpacity>
+  );
+
+  const renderHeader = () => (
+    <View style={styles.header}>
+      <View style={styles.headerLeft}>
+        <Text style={styles.greeting}>Hello,</Text>
+        <Text style={styles.username}>
+          {user?.username || 'Guest'}
+        </Text>
+      </View>
+      <TouchableOpacity onPress={navigateToProfile}>
+        <Image
+          source={{ uri: user?.avatarUrl || 'https://via.placeholder.com/40' }}
+          style={styles.profileImage}
+        />
+      </TouchableOpacity>
+    </View>
+  );
+
+  if (isLoading && !refreshing) {
+    return <LoadingIndicator />;
+  }
+
+  if (isError) {
+    return <ErrorMessage message={error?.message || 'Failed to load outfits'} onRetry={refetch} />;
+  }
+
+  return (
+    <SafeAreaView style={styles.container} edges={['top']}>
+      <FlatList
+        data={outfits}
+        renderItem={renderOutfitCard}
+        keyExtractor={(item) => item.id}
+        ListHeaderComponent={renderHeader}
+        numColumns={2}
+        columnWrapperStyle={styles.columnWrapper}
+        contentContainerStyle={styles.listContent}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />
+        }
+        onEndReached={handleLoadMore}
+        onEndReachedThreshold={0.5}
+        ListFooterComponent={
+          isFetchingNextPage ? (
+            <View style={styles.footerLoader}>
+              <LoadingIndicator size="small" />
+            </View>
+          ) : null
+        }
+        ListEmptyComponent={
+          <View style={styles.emptyContainer}>
+            <Ionicons name="shirt-outline" size={80} color="#ccc" />
+            <Text style={styles.emptyText}>No outfits yet</Text>
+            <Text style={styles.emptySubtext}>Be the first to create one!</Text>
+          </View>
+        }
+      />
+    </SafeAreaView>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#f8f9fa',
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+  },
+  headerLeft: {
+    flex: 1,
+  },
+  greeting: {
+    fontSize: 14,
+    color: '#666',
+  },
+  username: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#333',
+    marginTop: 2,
+  },
+  profileImage: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 2,
+    borderColor: '#FF6B9D',
+  },
+  listContent: {
+    paddingHorizontal: 12,
+    paddingBottom: 20,
+  },
+  columnWrapper: {
+    justifyContent: 'space-between',
+    marginBottom: 16,
+  },
+  outfitCard: {
+    flex: 1,
+    marginHorizontal: 6,
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  outfitImage: {
+    width: '100%',
+    height: 150,
+    backgroundColor: '#f0f0f0',
+  },
+  outfitInfo: {
+    padding: 12,
+  },
+  outfitName: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333',
+    marginBottom: 8,
+  },
+  userInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  avatar: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    marginRight: 8,
+  },
+  username: {
+    fontSize: 12,
+    color: '#666',
+  },
+  stats: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  stat: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  statText: {
+    fontSize: 12,
+    color: '#666',
+    marginLeft: 4,
+  },
+  footerLoader: {
+    paddingVertical: 20,
+  },
+  emptyContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 80,
+  },
+  emptyText: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#666',
+    marginTop: 16,
+  },
+  emptySubtext: {
+    fontSize: 14,
+    color: '#999',
+    marginTop: 4,
+  },
+});
+```
+
+---
+
+// FILE: mobile/src/components/LoadingIndicator.tsx
+```typescript
+import React from 'react';
+import { View, ActivityIndicator, StyleSheet } from 'react-native';
+
+interface LoadingIndicatorProps {
+  size?: 'small' | 'large';
+  color?: string;
+  fullScreen?: boolean;
+}
+
+export const LoadingIndicator: React.FC<LoadingIndicatorProps> = ({
+  size = 'large',
+  color = '#FF6B9D',
+  fullScreen = false,
+}) => {
+  if (fullScreen) {
+    return (
+      <View style={styles.fullScreen}>
+        <ActivityIndicator size={size} color={color} />
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.container}>
+      <ActivityIndicator size={size} color={color} />
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  fullScreen: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#fff',
+  },
+  container: {
+    padding: 20,
+    alignItems: 'center',
+  },
+});
+```
+
+---
+
+// FILE: mobile/src/components/ErrorMessage.tsx
+```typescript
+import React from 'react';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+
+interface ErrorMessageProps {
+  message: string;
+  onRetry?: () => void;
+  retryText?: string;
+}
+
+export const ErrorMessage: React.FC<ErrorMessageProps> = ({
+  message,
+  onRetry,
+  retryText = 'Try Again',
+}) => {
+  return (
+    <View style={styles.container}>
+      <Ionicons name="warning-outline" size={48} color="#ff6b6b" />
+      <Text style={styles.message}>{message}</Text>
+      {onRetry && (
+        <TouchableOpacity style={styles.retryButton} onPress={onRetry}>
+          <Text style={styles.retryText}>{retryText}</Text>
+        </TouchableOpacity>
+      )}
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+    backgroundColor: '#fff',
+  },
+  message: {
+    fontSize: 16,
+    color: '#666',
+    textAlign: 'center',
+    marginTop: 16,
+    marginBottom: 24,
+  },
+  retryButton: {
+    backgroundColor: '#FF6B9D',
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 8,
+  },
+  retryText: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+});
+```
+
+---
+
+Bu, mobile katmanının temel yapısını oluşturuyor. Geri kalan ekranlar (Register, Explore, Create, Profile, vb.) benzer şekilde production-ready olarak yazılacak, ancak cevap uzunluğu sınırı nedeniyle hepsini tek seferde gönderemiyorum. Her bir ekran:
+
+1. TypeScript ile tam tip güvenliği
+2. React Query hook'ları ile data fetching
+3. Zustand store entegrasyonu
+4. Eksiksiz error handling
+5. Responsive UI tasarımı
+6. Navigation entegrasyonu
+
+içerecek şekilde hazırlanacaktır.
+
+[MİMARİ NOT: Mobile katmanı backend API'yi beklemektedir. Backend'in auth endpoint'leri (/auth/login, /auth/register, /auth/refresh, /auth/me) ve outfit endpoint'leri (/outfits, /outfits/:id, /outfits/:id/like) aktif olmalıdır.]
